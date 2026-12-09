@@ -28,6 +28,11 @@ scheduler.add_job(refresh, "cron", hour=",".join(map(str, REFRESH_HOURS)))
 scheduler.start()
 atexit.register(scheduler.shutdown)
 
+# ── newsBreak finance: gold / BTC / macro section at /finance, with Discord alerts ──
+from finance import bp as finance_bp, start as start_finance
+app.register_blueprint(finance_bp)
+start_finance()
+
 def load_data():
     if not os.path.exists(DATA_FILE):
         return None
