@@ -23,8 +23,18 @@ def _f(name, default):
 
 DISCORD_WEBHOOK_URL = env("DISCORD_WEBHOOK_URL", "")          # Discord channel -> Integrations -> Webhooks
 DISCORD_MENTION = env("DISCORD_MENTION", "")                    # e.g. "@here" or "<@YOUR_USER_ID>" for high alerts
-ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "")                # optional: Claude refines impact + reason
+# The brain (an AI editor). Set ONE key; the first one found is used.
+#   GROQ_API_KEY      free tier, no card: console.groq.com            (recommended for $0)
+#   GEMINI_API_KEY    free tier, no card: aistudio.google.com/apikey  ($0; free-tier prompts may be used by Google)
+#   ANTHROPIC_API_KEY paid, about $2-10/month: console.anthropic.com
+GROQ_API_KEY = env("GROQ_API_KEY", "")
+GROQ_MODEL = env("GROQ_MODEL", "openai/gpt-oss-120b")
+GEMINI_API_KEY = env("GEMINI_API_KEY", "")
+GEMINI_MODEL = env("GEMINI_MODEL", "gemini-flash-latest")      # copy the exact id from AI Studio if this one is retired
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "")
 CLAUDE_MODEL = env("CLAUDE_MODEL", "claude-haiku-5-5")
+BRAIN_MAX_CALLS_PER_DAY = int(_f("BRAIN_MAX_CALLS_PER_DAY", 90))  # stays inside free quotas; then the rules take over
+BRAIN_MIN_SCORE = _f("BRAIN_MIN_SCORE", 40)                     # the AI only reads headlines the rules score at least this high
 SITE_PASSWORD = env("SITE_PASSWORD", "")                        # optional: password-protect the website
 DB_PATH = env("FINANCE_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "finance.sqlite"))
 TIMEZONE = env("TIMEZONE", "Europe/Oslo")                       # for the daily digest and display
@@ -35,7 +45,7 @@ BURST_BEFORE_MIN = _f("BURST_BEFORE_MIN", 2)                    # burst window: 
 BURST_AFTER_MIN = _f("BURST_AFTER_MIN", 10)                     # ... to 10 min after each release
 BRAIN = env("BRAIN", "1") == "1"                                # use Claude as the editor when ANTHROPIC_API_KEY is set
 BRAIN_BATCH = int(_f("BRAIN_BATCH", 20))                        # headlines per Claude call
-BIG_PICTURE_EVERY_MIN = _f("BIG_PICTURE_EVERY_MIN", 30)
+BIG_PICTURE_EVERY_MIN = _f("BIG_PICTURE_EVERY_MIN", 60)
 CALENDAR_EVERY_MIN = _f("CALENDAR_EVERY_MIN", 60)
 
 # Alert thresholds

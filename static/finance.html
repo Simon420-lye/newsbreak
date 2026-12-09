@@ -437,7 +437,7 @@ function desk(){
   $('desk').innerHTML = `<b style="color:var(--paper)">Desk status</b><ul>
     <li>Wire updated ${st.last_news ? ago(st.last_news) : '— starting up'}</li>
     <li>Discord alerts: ${st.discord ? 'on' : 'off (set DISCORD_WEBHOOK_URL)'}</li>
-    <li>Editor: ${st.brain && st.brain.enabled ? `Claude (${esc(st.brain.model)}) · ${st.brain.calls_today} calls today${st.brain.fails_today ? ', ' + st.brain.fails_today + ' failed' : ''}` : 'rules only (add ANTHROPIC_API_KEY for the Claude editor)'}</li>
+    <li>Editor: ${st.brain && st.brain.enabled ? `Claude (${esc(st.brain.model)}) · ${st.brain.calls_today} calls today${st.brain.fails_today ? ', ' + st.brain.fails_today + ' failed' : ''}` : 'built-in rules · free'}</li>
     <li>Alerts: tier-1 releases always; other stories only if they matter 4/5 or more</li></ul>
     ${st.burst ? '<span class="burst">⚡ Fast mode: checking every 20 s around a release</span>' : ''}
     <p style="margin:10px 0 2px;color:var(--paper)">How fast the news arrives</p>

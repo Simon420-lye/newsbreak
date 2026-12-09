@@ -20,7 +20,10 @@ Click **Finance** in the masthead, or the link at the bottom of the homepage, to
 
 The finance desk lives in `finance/` and doesn't touch the technology fetcher. It refreshes every 3 minutes in a background thread started from `api.py`. Sources (free, no keys): InvestingLive (formerly ForexLive), the Fed and ECB, FXStreet, CNBC Markets, Cointelegraph, CoinDesk, Google News, the ForexFactory calendar, Yahoo gold futures, and CoinGecko/Binance for BTC.
 
-### The brain (Claude as the editor)
+### Free mode (default)
+With no `ANTHROPIC_API_KEY`, everything runs for free. Built-in rules decide what matters and how much (1–5), and plain-language templates write the simple sentences and The big picture. All news, calendar and price sources are free and need no keys. Add the key later only if you want Claude as the editor.
+
+### The brain (Claude as the editor, optional, paid)
 Set `ANTHROPIC_API_KEY` (from console.anthropic.com) and Claude reads every batch of new finance headlines. For each story it decides:
 - **Does it matter** to a gold or Bitcoin trader today? Noise is hidden under "What matters", the default view.
 - **How much** it matters, from 1 to 5 (the dots). Discord alerts go out only for stories at 4/5 or above. Fed, CPI and jobs releases always alert.
