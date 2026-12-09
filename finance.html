@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#14131f">
+<title>newsBreak — finance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Fraunces:opsz,wght@9..144,400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Same system as the technology homepage. Finance swaps the teal for bullion gold,
+   and adds green/red that only ever mean up/down for an asset. */
+:root[data-theme="dark"] {
+  --ink:#14131f; --ink-raise:#1c1a2b; --ink-hover:#232037;
+  --paper:#ece9f2; --paper-dim:#9a96b0; --paper-faint:#6a6683;
+  --rail:#2e2b42; --rail-lit:#46415f;
+  --hot:#e9b949; --heat:#f0a63c; --up:#4cc38a; --dn:#f07a72; --mix:#9a96b0;
+  --shadow:0 12px 40px rgba(0,0,0,.5); --scrim:rgba(8,7,14,.68); --grain:.035;
+}
+:root[data-theme="light"] {
+  --ink:#f2f0f7; --ink-raise:#ffffff; --ink-hover:#faf9fd;
+  --paper:#17162a; --paper-dim:#5d5878; --paper-faint:#8b86a3;
+  --rail:#d8d4e6; --rail-lit:#b3adcb;
+  --hot:#946600; --heat:#a5640b; --up:#0f7a43; --dn:#b3261e; --mix:#5d5878;
+  --shadow:0 12px 32px rgba(30,25,60,.12); --scrim:rgba(40,34,72,.32); --grain:.022;
+}
+* { box-sizing:border-box; min-width:0; }
+html { scroll-behavior:smooth; } html.locked { overflow:hidden; }
+body { margin:0; background:var(--ink); color:var(--paper); font-family:'JetBrains Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased; transition:background .35s,color .35s; overflow-x:clip; }
+body::before { content:''; position:fixed; inset:0; z-index:1; pointer-events:none; opacity:var(--grain);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"); }
+:focus-visible { outline:2px solid var(--hot); outline-offset:3px; border-radius:3px; }
+.shell { max-width:1240px; margin:0 auto; padding:0 22px; position:relative; z-index:2; }
+
+/* masthead + section switch (shared with the homepage) */
+.masthead { position:sticky; top:0; z-index:40; background:color-mix(in srgb,var(--ink) 88%,transparent); backdrop-filter:blur(14px) saturate(1.3); border-bottom:1px solid var(--rail); }
+.masthead-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 0 12px; }
+.wordmark { font-family:'Bricolage Grotesque',sans-serif; font-weight:800; font-size:25px; letter-spacing:-.045em; font-variation-settings:'wdth' 82; display:flex; align-items:baseline; gap:9px; color:inherit; text-decoration:none; }
+.wordmark em { font-style:normal; color:var(--hot); }
+.wordmark small { font-family:'JetBrains Mono',monospace; font-weight:400; font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--paper-faint); }
+.masthead-tools { display:flex; align-items:center; gap:10px; }
+.sections { display:flex; border:1px solid var(--rail); border-radius:999px; padding:3px; gap:2px; }
+.sections a { font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--paper-dim); text-decoration:none; padding:6px 12px; border-radius:999px; transition:.2s; }
+.sections a:hover { color:var(--paper); }
+.sections a[aria-current="page"] { background:color-mix(in srgb,var(--hot) 14%,transparent); color:var(--hot); }
+.stamp { font-size:11px; color:var(--paper-dim); display:flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums; }
+.dot-live { width:6px; height:6px; border-radius:50%; background:var(--hot); animation:breathe 2.6s ease-out infinite; }
+@keyframes breathe { 0%{ box-shadow:0 0 0 0 color-mix(in srgb,var(--hot) 60%,transparent); } 70%{ box-shadow:0 0 0 8px transparent; } 100%{ box-shadow:0 0 0 0 transparent; } }
+.icon-btn { width:32px; height:32px; display:grid; place-items:center; border:1px solid var(--rail); border-radius:9px; background:transparent; color:var(--paper-dim); cursor:pointer; font-size:13px; transition:.2s; }
+.icon-btn:hover { color:var(--paper); border-color:var(--rail-lit); background:var(--ink-raise); }
+
+/* ticker */
+.tape { border-bottom:1px solid var(--rail); background:var(--ink-raise); overflow:hidden; position:relative; }
+.tape::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(90deg,var(--ink-raise),transparent 7%,transparent 93%,var(--ink-raise)); }
+.tape-track { display:flex; width:max-content; animation:slide 110s linear infinite; }
+.tape:hover .tape-track { animation-play-state:paused; }
+@keyframes slide { to { transform:translateX(-50%); } }
+.tape-item { display:flex; align-items:center; gap:9px; padding:9px 20px; font-size:11.5px; color:var(--paper-dim); white-space:nowrap; background:none; border:0; font-family:inherit; cursor:pointer; }
+.tape-item:hover { color:var(--paper); }
+.tape-item b { font-weight:500; font-size:9.5px; letter-spacing:.09em; color:var(--hot); }
+.tape-item b.al { color:var(--dn); }
+</style>
+</head>
+<body>
+
+<header class="masthead"><div class="shell"><div class="masthead-row">
+  <a class="wordmark" href="/">newsBreak<em>.</em><small>finance</small></a>
+  <div class="masthead-tools">
+    <nav class="sections" aria-label="Sections"><a href="/">Technology</a><a href="/finance" aria-current="page">Finance</a></nav>
+    <div class="stamp"><span class="dot-live"></span><span id="stamp">—</span></div>
+    <button class="icon-btn" id="theme" title="Theme (t)" aria-label="Switch theme">◐</button>
+  </div>
+</div></div></header>
+
+<div class="tape"><div class="tape-track" id="tape"></div></div>
+
+<style>
+/* the board: what you check before every trade */
+.board { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; padding:24px 0 8px; }
+.tile { background:var(--ink-raise); border:1px solid var(--rail); border-radius:14px; padding:14px 16px; }
+.tile-k { font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--paper-faint); }
+.tile-v { font-family:'Bricolage Grotesque',sans-serif; font-weight:800; font-size:clamp(24px,2.6vw,32px); letter-spacing:-.03em; margin:6px 0 2px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.tile-s { font-size:11px; color:var(--paper-dim); }
+.up { color:var(--up); } .dn { color:var(--dn); }
+.tilt { display:flex; height:6px; border-radius:4px; overflow:hidden; background:var(--rail); margin-top:12px; }
+.tilt i { display:block; height:100%; transition:width .6s; }
+.tilt .u { background:var(--up); } .tilt .m { background:var(--rail-lit); } .tilt .d { background:var(--dn); }
+.tilt-l { font-size:10px; letter-spacing:.06em; color:var(--paper-faint); margin-top:6px; }
+.check { border-width:1px; }
+.check.go { border-color:color-mix(in srgb,var(--up) 50%,transparent); }
+.check.wait { border-color:color-mix(in srgb,var(--heat) 60%,transparent); }
+.check.stop { border-color:var(--dn); background:color-mix(in srgb,var(--dn) 8%,var(--ink-raise)); }
+.check .tile-v { font-size:clamp(20px,2.1vw,26px); }
+@media (max-width:980px){ .board { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* controls */
+.controls { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:18px 0 6px; }
+.chips { display:flex; gap:5px; flex-wrap:wrap; }
+.chip { font-family:inherit; font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; padding:7px 13px; border-radius:999px; border:1px solid var(--rail); background:transparent; color:var(--paper-dim); cursor:pointer; transition:.2s; display:flex; align-items:center; gap:6px; }
+.chip:hover { border-color:var(--rail-lit); color:var(--paper); }
+.chip[aria-pressed="true"] { background:color-mix(in srgb,var(--hot) 12%,transparent); color:var(--hot); border-color:color-mix(in srgb,var(--hot) 45%,transparent); }
+.chip i { font-style:normal; opacity:.5; font-size:9.5px; }
+.vsep { width:1px; height:22px; background:var(--rail); }
+.search-wrap { position:relative; flex:1; min-width:180px; }
+.search { width:100%; font-family:inherit; font-size:12.5px; padding:9px 13px 9px 33px; background:var(--ink-raise); border:1px solid var(--rail); border-radius:9px; color:var(--paper); }
+.search::placeholder { color:var(--paper-faint); } .search:focus { border-color:var(--rail-lit); outline:none; }
+.search-wrap::before { content:'⌕'; position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--paper-faint); font-size:15px; pointer-events:none; }
+.tally { padding:10px 0 20px; font-size:11px; color:var(--paper-faint); letter-spacing:.04em; }
+</style>
+<div class="shell">
+  <section class="board" aria-label="Market board">
+    <div class="tile"><div class="tile-k">Gold · XAU</div><div class="tile-v" id="gp">—</div><div class="tile-s" id="gc">waiting for prices</div>
+      <div class="tilt" id="gm"><i class="u"></i><i class="m"></i><i class="d"></i></div><div class="tilt-l" id="gt">news tilt · 24h</div></div>
+    <div class="tile"><div class="tile-k">Bitcoin · BTC</div><div class="tile-v" id="bp">—</div><div class="tile-s" id="bc">waiting for prices</div>
+      <div class="tilt" id="bm"><i class="u"></i><i class="m"></i><i class="d"></i></div><div class="tilt-l" id="bt">news tilt · 24h</div></div>
+    <div class="tile"><div class="tile-k">Next high-impact release</div><div class="tile-v" id="nx">—</div><div class="tile-s" id="nxn">calendar loading</div></div>
+    <div class="tile check" id="ck"><div class="tile-k">Trade check, right now</div><div class="tile-v" id="ckv">—</div><div class="tile-s" id="cks"></div></div>
+  </section>
+
+  <div class="controls">
+    <div class="chips" id="assets"></div><span class="vsep"></span><div class="chips" id="levels"></div>
+    <div class="search-wrap"><input class="search" id="search" type="search" placeholder="Search  ( / )" aria-label="Search stories"></div>
+  </div>
+  <div class="tally" id="tally"></div>
+</div>
+
+<style>
+.grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,360px); gap:30px; }
+@media (max-width:980px){ .grid { grid-template-columns:minmax(0,1fr); } }
+
+/* verdicts and impact */
+.verdicts { display:flex; gap:6px; flex-wrap:wrap; }
+.vd { font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; border-radius:999px; padding:4px 10px; border:1px solid var(--rail); color:var(--mix); white-space:nowrap; }
+.vd.bullish { color:var(--up); border-color:color-mix(in srgb,var(--up) 45%,transparent); }
+.vd.bearish { color:var(--dn); border-color:color-mix(in srgb,var(--dn) 45%,transparent); }
+.imp { display:inline-flex; align-items:baseline; gap:4px; font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; border:1px solid var(--rail); border-radius:999px; padding:4px 10px; color:var(--paper-dim); }
+.imp b { font-family:'Bricolage Grotesque',sans-serif; font-size:13px; letter-spacing:0; font-weight:800; }
+.imp.hi { color:var(--dn); border-color:color-mix(in srgb,var(--dn) 50%,transparent); }
+.imp.md { color:var(--heat); border-color:color-mix(in srgb,var(--heat) 45%,transparent); }
+.flag { font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--dn); }
+
+/* lead */
+.lead { display:block; width:100%; text-align:left; font-family:inherit; color:inherit; background:var(--ink-raise); border:1px solid var(--rail); border-radius:18px; cursor:pointer; padding:24px 26px; margin-bottom:22px; position:relative; overflow:hidden; transition:transform .3s cubic-bezier(.4,0,.2,1),border-color .3s,box-shadow .3s; }
+.lead::before { content:''; position:absolute; inset:0 0 auto 0; height:3px; background:var(--hot); }
+.lead.al::before { background:var(--dn); }
+.lead:hover { transform:translateY(-3px); border-color:var(--rail-lit); box-shadow:var(--shadow); }
+.lead-top { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.lead h2 { margin:14px 0 10px; font-family:'Fraunces',Georgia,serif; font-variation-settings:'opsz' 120; font-weight:500; font-size:clamp(24px,3.4vw,36px); line-height:1.08; letter-spacing:-.02em; }
+.lead p { margin:0 0 14px; font-size:13px; line-height:1.65; color:var(--paper-dim); max-width:68ch; }
+.foot { display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--paper-faint); }
+
+/* rows */
+.rest-head { display:flex; align-items:center; gap:12px; margin:0 0 6px; font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--paper-faint); }
+.rest-head::after { content:''; flex:1; height:1px; background:var(--rail); }
+.row { display:grid; grid-template-columns:42px 46px minmax(0,1fr); gap:14px; align-items:center; width:100%; text-align:left; font-family:inherit; color:inherit; background:none; border:0; border-bottom:1px solid var(--rail); padding:13px 6px; cursor:pointer; transition:background .18s,padding-left .18s; }
+.row:hover { background:var(--ink-raise); padding-left:12px; }
+.row-time { font-size:10px; color:var(--paper-faint); font-variant-numeric:tabular-nums; }
+.score { width:46px; height:46px; border-radius:10px; display:grid; place-items:center; font-family:'Bricolage Grotesque',sans-serif; font-weight:800; font-size:17px; background:var(--rail); color:var(--paper-dim); }
+.score.hi { background:color-mix(in srgb,var(--dn) 18%,transparent); color:var(--dn); }
+.score.md { background:color-mix(in srgb,var(--heat) 16%,transparent); color:var(--heat); }
+.row-text { display:flex; flex-direction:column; gap:6px; }
+.row h4 { margin:0; font-family:'Fraunces',Georgia,serif; font-variation-settings:'opsz' 24; font-weight:500; font-size:15px; line-height:1.32; }
+.row-meta { font-size:9.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--paper-faint); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+@media (max-width:620px){ .row { grid-template-columns:40px minmax(0,1fr); } .row-time { display:none; } .lead { padding:20px 18px; } }
+
+/* side: calendar + status */
+.side h3 { font-family:'Bricolage Grotesque',sans-serif; font-weight:800; font-size:19px; letter-spacing:-.02em; margin:0 0 4px; }
+.side-note { font-size:11px; color:var(--paper-faint); line-height:1.6; }
+.ev { border:1px solid var(--rail); border-radius:12px; padding:12px 14px; margin-top:10px; background:var(--ink-raise); }
+.ev.past { opacity:.45; } .ev.soon { border-color:var(--dn); }
+.ev-top { display:flex; justify-content:space-between; gap:8px; font-size:10.5px; color:var(--paper-faint); font-variant-numeric:tabular-nums; }
+.ev-top b { color:var(--paper); font-weight:500; }
+.lvl { font-size:9px; letter-spacing:.1em; text-transform:uppercase; border-radius:5px; padding:2px 6px; }
+.lvl.High { background:var(--dn); color:#fff; } .lvl.Medium { border:1px solid var(--rail-lit); }
+.ev h4 { font-family:'Fraunces',Georgia,serif; font-weight:500; font-size:15px; margin:7px 0 4px; }
+.ev dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 10px; margin:4px 0 0; font-size:11px; } .ev dt { color:var(--paper-faint); } .ev dd { margin:0; }
+.ev details { margin-top:8px; font-size:11px; line-height:1.6; color:var(--paper-dim); } .ev summary { cursor:pointer; color:var(--paper-faint); }
+.desk { margin-top:24px; border-top:1px solid var(--rail); padding-top:16px; font-size:11px; color:var(--paper-dim); line-height:1.7; }
+.desk ul { padding-left:16px; margin:6px 0 12px; }
+.btn { font-family:inherit; font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; background:transparent; color:var(--paper); border:1px solid var(--rail-lit); border-radius:9px; padding:9px 12px; cursor:pointer; }
+.btn:hover { background:var(--ink-hover); }
+.state { text-align:center; padding:60px 20px; color:var(--paper-dim); font-size:13px; line-height:1.8; } .state strong { display:block; color:var(--paper); font-size:15px; margin-bottom:6px; font-weight:500; }
+.rise { opacity:0; transform:translateY(14px); } .rise.in { opacity:1; transform:none; transition:opacity .55s ease,transform .6s cubic-bezier(.2,.7,.3,1); }
+</style>
+<div class="shell">
+  <div class="grid">
+    <main id="main"><div class="state">Reading the market wire…</div></main>
+    <aside class="side" aria-label="Calendar and desk">
+      <h3>Calendar · next 7 days</h3>
+      <div class="side-note">Your local time. Red border: within 2 hours. Desk rule: no new trades 30 min either side of a high-impact release.</div>
+      <div id="events"></div>
+      <div class="desk" id="desk"></div>
+    </aside>
+  </div>
+</div>
+
+<style>
+/* reader drawer (same as the homepage) */
+.scrim { position:fixed; inset:0; z-index:50; background:var(--scrim); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
+.scrim.open { opacity:1; pointer-events:auto; }
+.reader { position:fixed; top:0; right:0; bottom:0; z-index:60; width:min(500px,100vw); background:var(--ink-raise); border-left:1px solid var(--rail); display:flex; flex-direction:column; transform:translateX(102%); transition:transform .4s cubic-bezier(.32,.72,0,1); box-shadow:-24px 0 60px rgba(0,0,0,.3); }
+.reader.open { transform:none; }
+.reader-top { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px; border-bottom:1px solid var(--rail); }
+.reader-pos { font-size:10.5px; color:var(--paper-faint); letter-spacing:.06em; font-variant-numeric:tabular-nums; }
+.reader-nav { display:flex; gap:6px; }
+.reader-body { flex:1; overflow-y:auto; padding:20px 24px 30px; }
+.reader-body h1 { margin:14px 0 14px; font-family:'Fraunces',Georgia,serif; font-variation-settings:'opsz' 96; font-weight:500; font-size:26px; line-height:1.14; letter-spacing:-.018em; }
+.reader-meta { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--paper-faint); padding-bottom:16px; border-bottom:1px solid var(--rail); }
+.gist { margin:18px 0 0; font-family:'Fraunces',Georgia,serif; font-variation-settings:'opsz' 20; font-size:15.5px; line-height:1.72; }
+.gist::first-letter { font-size:2.9em; float:left; line-height:.86; padding:4px 9px 0 0; font-weight:600; color:var(--hot); }
+.why { margin-top:20px; border:1px solid var(--rail); border-radius:12px; padding:14px 16px; }
+.why-k { font-size:9.5px; letter-spacing:.13em; text-transform:uppercase; color:var(--paper-faint); margin-bottom:8px; }
+.why p { margin:8px 0 0; font-size:12.5px; line-height:1.7; color:var(--paper-dim); }
+.reader-foot { padding:14px 18px 20px; border-top:1px solid var(--rail); }
+.out { display:flex; align-items:center; justify-content:center; gap:8px; font-family:inherit; font-size:11px; letter-spacing:.07em; text-transform:uppercase; background:var(--paper); color:var(--ink); border:0; border-radius:10px; padding:12px; text-decoration:none; }
+.out:hover { opacity:.85; }
+footer { border-top:1px solid var(--rail); margin-top:44px; padding:26px 0 46px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+.tagline { font-family:'Fraunces',Georgia,serif; font-variation-settings:'opsz' 40; font-size:17px; line-height:1.4; color:var(--paper-dim); max-width:52ch; }
+.byline { font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--paper-faint); }
+.byline a { color:var(--hot); }
+@media (max-width:620px){ .reader { top:auto; left:0; width:100%; height:88vh; border-left:0; border-top:1px solid var(--rail); border-radius:18px 18px 0 0; transform:translateY(102%); } .reader.open { transform:none; } }
+@media (max-width:760px){ .shell { padding:0 15px; } .stamp { display:none; } .wordmark small { display:none; } }
+@media (prefers-reduced-motion:reduce){ * { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } .rise { opacity:1; transform:none; } html { scroll-behavior:auto; } }
+</style>
+<div class="shell"><footer>
+  <span class="tagline">What moves gold, Bitcoin and the markets, before you click buy.</span>
+  <span class="byline">Simon says: not financial advice · <a href="/">back to technology</a></span>
+</footer></div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="reader" id="reader" role="dialog" aria-modal="true" aria-label="Story reader">
+  <div class="reader-top"><span class="reader-pos" id="pos"></span>
+    <div class="reader-nav"><button class="icon-btn" id="prev" aria-label="Previous">↑</button><button class="icon-btn" id="next" aria-label="Next">↓</button><button class="icon-btn" id="close" aria-label="Close">✕</button></div></div>
+  <div class="reader-body" id="reader-body"></div>
+  <div class="reader-foot"><a class="out" id="out" href="#" target="_blank" rel="noopener">Read full story ↗</a></div>
+</aside>
+
+<script>
+{
+const S = { news:[], evs:[], st:{}, asset:'all', level:'all', q:'', open:null };
+let shown = [];
+const $ = id => document.getElementById(id);
+const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const safeUrl = u => /^https:\/\//.test(u || '') ? u : '';
+const hhmm = i => i ? new Date(i).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false}) : '--:--';
+const day = i => new Date(i).toLocaleString([], {weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false});
+const ago = i => { if (!i) return ''; const m = Math.floor((Date.now() - new Date(i)) / 6e4); return m < 1 ? 'now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.floor(m / 60) + 'h ago' : Math.floor(m / 1440) + 'd ago'; };
+const money = v => '$' + Number(v).toLocaleString(undefined, {maximumFractionDigits: v >= 1000 ? 0 : 2});
+const CAT = {fed:'Fed & rates', inflation:'Inflation', jobs:'Jobs & growth', usd:'Dollar & yields', cb:'Central banks', flows:'Flows & ETFs', geo:'Geopolitics', crypto:'Crypto', market:'Price action'};
+const word = v => v === 'bullish' ? '↑ bullish' : v === 'bearish' ? '↓ bearish' : '↔ mixed';
+const isAlert = n => n.alerted || n.alert_reason || n.score >= (S.st.alert_score || 75);
+const lvl = n => isAlert(n) ? 'hi' : n.score >= (S.st.watch_score || 60) ? 'md' : '';
+
+/* theme: shared with the homepage */
+function setTheme(n){ document.documentElement.dataset.theme = n; document.querySelector('meta[name=theme-color]').content = n === 'dark' ? '#14131f' : '#f2f0f7'; try { localStorage.setItem('wire-theme', n); } catch (e) {} }
+try { const s = localStorage.getItem('wire-theme'); if (s) setTheme(s); else if (matchMedia('(prefers-color-scheme: light)').matches) setTheme('light'); } catch (e) {}
+$('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+setInterval(() => { $('stamp').textContent = new Date().toLocaleTimeString([], {hour12:false}); }, 1000);
+
+function verdicts(n){
+  const g = n.assets.includes('gold') || n.assets.includes('macro'), b = n.assets.includes('btc') || n.assets.includes('macro');
+  return `<span class="verdicts">${g ? `<span class="vd ${esc(n.gold)}">Gold ${word(n.gold)}</span>` : ''}${b ? `<span class="vd ${esc(n.btc)}">BTC ${word(n.btc)}</span>` : ''}</span>`;
+}
+const impact = n => `<span class="imp ${lvl(n)}"><b>${n.score}</b>impact</span>`;
+
+function visible(){
+  const q = S.q.toLowerCase(), watch = S.st.watch_score || 60;
+  return S.news.filter(n => (S.asset === 'all' || n.assets.includes(S.asset)) &&
+    (S.level === 'all' || (S.level === 'alerts' ? isAlert(n) : (n.score >= watch || isAlert(n)))) &&
+    (!q || (n.title + ' ' + n.source + ' ' + (n.summary || '')).toLowerCase().includes(q)));
+}
+
+let io;
+function cascade(root){
+  if (io) io.disconnect();
+  io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin:'0px 0px -30px 0px'});
+  root.querySelectorAll('.rise').forEach((el, i) => { el.style.transitionDelay = Math.min(i * 30, 360) + 'ms'; io.observe(el); });
+}
+
+function render(){
+  shown = visible();
+  /* the lead = the most important story of the last 12 hours that passes the filters */
+  const recent = shown.filter(n => Date.now() - new Date(n.published) < 12 * 36e5);
+  const lead = (recent.length ? recent : shown).slice().sort((a, b) => b.score - a.score)[0];
+  if (lead){ shown = [lead].concat(shown.filter(n => n !== lead)); }
+  $('tally').textContent = shown.length + (shown.length === 1 ? ' story' : ' stories') + (S.q ? ` matching “${S.q}”` : '') + ' · last 72 hours';
+  const main = $('main');
+  if (!shown.length){ main.innerHTML = `<div class="state"><strong>${S.news.length ? 'Nothing here.' : 'The finance wire is warming up.'}</strong>${S.news.length ? 'Try another filter or word.' : 'First stories arrive within a few minutes of the server starting.'}</div>`; return; }
+  const rest = shown.slice(1);
+  main.innerHTML = `
+    <button class="lead rise ${isAlert(lead) ? 'al' : ''}" data-i="0">
+      <div class="lead-top">${impact(lead)}${verdicts(lead)}${lead.alerted ? '<span class="flag">● alert sent</span>' : lead.alert_reason ? `<span class="flag">● ${esc(lead.alert_reason)}</span>` : ''}</div>
+      <h2>${esc(lead.title)}</h2>
+      ${lead.why ? `<p>${esc(lead.why)}</p>` : ''}
+      <div class="foot"><span>${esc(lead.source)}${lead.sources > 1 ? ' +' + (lead.sources - 1) + ' more' : ''}</span><span>${esc(CAT[lead.category] || lead.category)}</span><span>${ago(lead.published)}</span></div>
+    </button>
+    ${rest.length ? `<div class="rest-head">The wire</div>` + rest.map((n, k) => `
+      <button class="row rise" data-i="${k + 1}">
+        <span class="row-time">${hhmm(n.published)}</span>
+        <span class="score ${lvl(n)}">${n.score}</span>
+        <span class="row-text"><h4>${esc(n.title)}</h4>
+          <span class="row-meta">${isAlert(n) && n.alerted ? '<span class="flag">● alert</span>' : ''}<span>${esc(n.source)}${n.sources > 1 ? ' +' + (n.sources - 1) : ''}</span><span>${esc(CAT[n.category] || n.category)}</span><span>${ago(n.published)}</span></span>
+          ${verdicts(n)}</span>
+      </button>`).join('') : ''}`;
+  main.querySelectorAll('[data-i]').forEach(el => el.onclick = () => openReader(+el.dataset.i));
+  cascade(main);
+}
+
+function tilt(key, bar, label){
+  const w = {bullish:0, mixed:0, bearish:0};
+  S.news.filter(n => Date.now() - new Date(n.published) < 864e5 && (n.assets.includes(key) || n.assets.includes('macro')) && n.score >= 40)
+        .forEach(n => { w[n[key]] = (w[n[key]] || 0) + n.score / 50; });
+  const t = w.bullish + w.mixed + w.bearish, [u, m, d] = $(bar).children;
+  u.style.width = (t ? w.bullish / t * 100 : 0) + '%'; m.style.width = (t ? w.mixed / t * 100 : 0) + '%'; d.style.width = (t ? w.bearish / t * 100 : 0) + '%';
+  const diff = t ? (w.bullish - w.bearish) / t : 0;
+  $(label).textContent = 'news tilt · 24h · ' + (!t ? 'no data yet' : diff > .2 ? 'leans bullish' : diff < -.2 ? 'leans bearish' : 'balanced');
+}
+
+function board(){
+  const p = S.st.prices || {};
+  for (const [k, pe, ce] of [['gold','gp','gc'], ['btc','bp','bc']]){
+    if (!p[k]) continue;
+    $(pe).textContent = money(p[k].price);
+    const c = p[k].change_24h;
+    if (c != null){ $(ce).innerHTML = `<span class="${c >= 0 ? 'up' : 'dn'}">${c >= 0 ? '+' : ''}${c.toFixed(2)}%</span> 24h · ${esc(p[k].src || '')}`; }
+  }
+  tilt('gold', 'gm', 'gt'); tilt('btc', 'bm', 'bt');
+  const now = Date.now(), high = S.evs.filter(e => e.impact === 'High' && e.watched);
+  const nxt = high.find(e => new Date(e.time) > now);
+  if (nxt){ const h = (new Date(nxt.time) - now) / 36e5;
+    $('nx').textContent = h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
+    $('nxn').textContent = nxt.country + ' ' + nxt.title + ' · ' + day(nxt.time); }
+  else { $('nx').textContent = 'none'; $('nxn').textContent = 'no high-impact release in the next 7 days'; }
+  /* trade check: the playbook's news rule, applied live */
+  const near = high.find(e => Math.abs(new Date(e.time) - now) <= 30 * 6e4);
+  const hot = S.news.find(n => n.alerted && now - new Date(n.published) < 30 * 6e4);
+  const ck = $('ck');
+  ck.className = 'tile check ' + (near ? 'stop' : hot ? 'wait' : 'go');
+  $('ckv').textContent = near ? 'Stand aside' : hot ? 'Caution' : 'Clear';
+  $('cks').textContent = near ? `${near.country} ${near.title} ${new Date(near.time) > now ? 'in ' + Math.round((new Date(near.time) - now) / 6e4) + ' min' : 'just released'}: no new entries`
+    : hot ? 'High-impact alert in the last 30 min: let the dust settle' : 'No high-impact release within 30 min';
+}
+
+function events(){
+  const now = Date.now(), list = S.evs.filter(e => e.watched || e.impact === 'High').slice(0, 40);
+  $('events').innerHTML = list.length ? list.map(e => { const t = new Date(e.time), soon = t > now && t - now < 2 * 36e5;
+    return `<div class="ev ${t < now ? 'past' : ''} ${soon ? 'soon' : ''}">
+      <div class="ev-top"><b>${esc(day(e.time))}</b><span><span class="lvl ${esc(e.impact)}">${esc(e.impact)}</span> ${esc(e.country)}</span></div>
+      <h4>${esc(e.title)}</h4>
+      <dl><dt>Forecast</dt><dd>${esc(e.forecast || '—')}</dd><dt>Previous</dt><dd>${esc(e.previous || '—')}</dd></dl>
+      ${e.impact === 'High' ? `<details><summary>How gold and BTC usually react</summary><p>${esc(e.if_hot)}</p><p>${esc(e.if_cold)}</p></details>` : ''}</div>`; }).join('')
+    : '<div class="state" style="padding:24px 0">Calendar loads within a minute of start.</div>';
+}
+
+function desk(){
+  const st = S.st, al = (st.alerts || []).slice(0, 6);
+  $('desk').innerHTML = `<b style="color:var(--paper)">Desk status</b><ul>
+    <li>Wire updated ${st.last_news ? ago(st.last_news) : '— starting up'}</li>
+    <li>Discord alerts: ${st.discord ? 'on' : 'off (set DISCORD_WEBHOOK_URL)'}</li>
+    <li>Scoring: ${st.claude ? 'rules + Claude' : 'rules'} · alert at ${st.alert_score || 75}+ or tier-1 releases, shocks, big moves</li></ul>
+    <button class="btn" id="test">Send test alert to Discord</button>
+    ${al.length ? `<p style="margin:14px 0 4px;color:var(--paper)">Recent alerts</p><ul>${al.map(a => `<li>${ago(a.t)} · ${esc(a.kind)} · ${esc(a.title).slice(0, 60)}${a.ok ? '' : ' (not sent)'}</li>`).join('')}</ul>` : ''}`;
+  $('test').onclick = async () => { const b = $('test'); b.textContent = 'Sending…';
+    const r = await fetch('/api/finance/test-discord', {method:'POST'}).then(r => r.json()).catch(() => ({}));
+    b.textContent = r.ok ? 'Sent ✓ check Discord' : r.configured ? 'Discord refused: check the webhook' : 'No webhook set'; };
+}
+
+function tape(){
+  const feed = S.news.slice().sort((a, b) => b.score - a.score).slice(0, 16);
+  if (!feed.length) return;
+  const one = feed.map(n => `<button class="tape-item" data-id="${esc(n.id)}"><b class="${isAlert(n) ? 'al' : ''}">${isAlert(n) ? 'ALERT ' : ''}${n.score}</b>${esc(n.title)}</button>`).join('');
+  $('tape').innerHTML = one + one;
+  $('tape').querySelectorAll('.tape-item').forEach(b => b.onclick = () => { const i = shown.findIndex(n => n.id === b.dataset.id); if (i >= 0) openReader(i); });
+}
+
+function chips(){
+  const counts = k => S.news.filter(n => k === 'all' || n.assets.includes(k)).length;
+  $('assets').innerHTML = [['all','All'], ['gold','Gold'], ['btc','Bitcoin'], ['macro','Macro']].map(([k, l]) => `<button class="chip" data-a="${k}" aria-pressed="${S.asset === k}">${l}<i>${counts(k)}</i></button>`).join('');
+  $('levels').innerHTML = [['alerts','Alerts'], ['watch','Watch+'], ['all','Everything']].map(([k, l]) => `<button class="chip" data-l="${k}" aria-pressed="${S.level === k}">${l}</button>`).join('');
+}
+document.querySelector('.controls').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  if (b.dataset.a) S.asset = b.dataset.a; if (b.dataset.l) S.level = b.dataset.l;
+  if (S.open !== null) closeReader(); chips(); render();
+});
+
+/* reader */
+const reader = $('reader'), scrim = $('scrim'); let lastFocus = null;
+function openReader(i){
+  if (i < 0 || i >= shown.length) return;
+  if (S.open === null) lastFocus = document.activeElement;
+  S.open = i; const n = shown[i];
+  reader.classList.add('open'); scrim.classList.add('open'); document.documentElement.classList.add('locked');
+  $('pos').textContent = `${i + 1} / ${shown.length}`;
+  $('reader-body').innerHTML = `
+    <div class="lead-top">${impact(n)}${verdicts(n)}</div>
+    <h1>${esc(n.title)}</h1>
+    <div class="reader-meta"><span>${esc(n.source)}</span><span>${esc(CAT[n.category] || n.category)}</span><span>${ago(n.published)}</span><span>${hhmm(n.published)}</span></div>
+    ${n.summary ? `<p class="gist">${esc(n.summary)}</p>` : ''}
+    <div class="why"><div class="why-k">Why it matters for gold and Bitcoin</div><p>${esc(n.why || 'No reason recorded.')}</p>
+      ${n.alert_reason || n.alerted ? `<p><b style="color:var(--dn)">Alert:</b> ${esc(n.alert_reason || 'high impact score')}${n.alerted ? ' · sent to Discord' : ''}</p>` : ''}
+      ${n.sources > 1 ? `<p>Reported by ${n.sources} outlets: more outlets, bigger story.</p>` : ''}
+      <p style="color:var(--paper-faint)">Scored by ${esc(n.by || 'rules')}. Verdicts are the usual first reaction, not a forecast.</p></div>`;
+  $('reader-body').scrollTop = 0;
+  const out = $('out'), u = safeUrl(n.url);
+  out.style.display = u ? '' : 'none'; if (u){ out.href = u; out.textContent = `Read on ${(() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'the publisher'; } })()} ↗`; }
+  $('close').focus();
+}
+function closeReader(){ S.open = null; reader.classList.remove('open'); scrim.classList.remove('open'); document.documentElement.classList.remove('locked'); if (lastFocus) lastFocus.focus(); }
+function step(d){ if (S.open === null) return; const n = S.open + d; if (n < 0 || n >= shown.length) return; openReader(n); const el = document.querySelector(`[data-i="${n}"]`); if (el) el.scrollIntoView({block:'center', behavior:'smooth'}); }
+$('close').onclick = closeReader; $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); scrim.onclick = closeReader;
+
+let typing;
+$('search').addEventListener('input', e => { clearTimeout(typing); typing = setTimeout(() => { S.q = e.target.value.trim(); if (S.open !== null) closeReader(); render(); }, 140); });
+document.addEventListener('keydown', e => {
+  const inField = /input|textarea/i.test(e.target.tagName);
+  if (S.open !== null){ if (e.key === 'Escape') closeReader(); else if (e.key === 'ArrowDown' || e.key === 'j'){ e.preventDefault(); step(1); } else if (e.key === 'ArrowUp' || e.key === 'k'){ e.preventDefault(); step(-1); } return; }
+  if (e.key === '/' && !inField){ e.preventDefault(); $('search').focus(); }
+  if (e.key === 'Escape' && inField){ e.target.value = ''; S.q = ''; render(); e.target.blur(); }
+  if (e.key === 't' && !inField) $('theme').click();
+});
+
+async function load(){
+  try {
+    const [n, ev, st] = await Promise.all(['/api/finance/news', '/api/finance/events', '/api/finance/status'].map(u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status))));
+    const first = !S.news.length;
+    S.news = n; S.evs = ev; S.st = st;
+    board(); events(); desk(); chips();
+    if (S.open === null) render();
+    if (first) tape();
+  } catch (err) {
+    if (!S.news.length) $('main').innerHTML = `<div class="state"><strong>Can't reach the finance API.</strong>Check the server is running, then reload.</div>`;
+  }
+}
+load(); setInterval(load, 60000); setInterval(board, 30000);
+}
+</script>
+</body>
+</html>
