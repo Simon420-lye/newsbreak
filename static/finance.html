@@ -118,8 +118,13 @@ body::before { content:''; position:fixed; inset:0; z-index:1; pointer-events:no
     <div class="tile check" id="ck"><div class="tile-k">Trade check, right now</div><div class="tile-v" id="ckv">—</div><div class="tile-s" id="cks"></div></div>
   </section>
 
+  <section class="picture" id="picture" aria-label="The big picture" aria-live="polite">
+    <div><div class="picture-k">The big picture · today in plain words</div><p class="picture-t" id="pic-t">Reading today's news…</p><div class="picture-w" id="pic-w"></div><div class="picture-by" id="pic-by"></div></div>
+    <div class="moods" id="moods"></div>
+  </section>
+
   <div class="controls">
-    <div class="chips" id="assets"></div><span class="vsep"></span><div class="chips" id="levels"></div>
+    <div class="chips" id="modes"></div><span class="vsep"></span><div class="chips" id="assets"></div><span class="vsep"></span><div class="chips" id="levels"></div>
     <div class="search-wrap"><input class="search" id="search" type="search" placeholder="Search  ( / )" aria-label="Search stories"></div>
   </div>
   <div class="tally" id="tally"></div>
@@ -127,6 +132,30 @@ body::before { content:''; position:fixed; inset:0; z-index:1; pointer-events:no
 
 <style>
 .grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,360px); gap:30px; }
+/* the big picture: today in plain words */
+.picture { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:18px 26px; align-items:center; background:var(--ink-raise); border:1px solid var(--rail); border-radius:18px; padding:20px 24px; margin:14px 0 6px; }
+.picture-k { font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--hot); margin-bottom:8px; }
+.picture-t { font-family:'Fraunces',Georgia,serif; font-variation-settings:'opsz' 40; font-size:clamp(17px,1.9vw,20px); line-height:1.5; margin:0; max-width:70ch; }
+.picture-w { font-size:12px; color:var(--paper-dim); margin-top:10px; line-height:1.6; }
+.picture-by { font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--paper-faint); margin-top:10px; }
+.moods { display:flex; gap:10px; }
+.mood { text-align:center; border:1px solid var(--rail); border-radius:14px; padding:10px 14px; min-width:104px; }
+.mood .e { font-size:30px; line-height:1.1; display:block; }
+.mood b { display:block; font-family:'Bricolage Grotesque',sans-serif; font-size:15px; margin-top:4px; }
+.mood small { font-size:10px; color:var(--paper-dim); letter-spacing:.04em; }
+@media (max-width:760px){ .picture { grid-template-columns:minmax(0,1fr); padding:18px; } .moods { justify-content:flex-start; } }
+/* simple mode */
+.simple { font-family:'Fraunces',Georgia,serif; font-variation-settings:'opsz' 24; font-size:15.5px; line-height:1.55; color:var(--paper); margin:0; }
+.lead .simple { font-size:clamp(17px,1.9vw,19px); margin:0 0 14px; max-width:68ch; }
+.row .simple { font-size:14px; color:var(--paper-dim); }
+.dots { letter-spacing:2px; font-size:11px; color:var(--hot); white-space:nowrap; }
+.score small { display:block; font:400 8.5px 'JetBrains Mono',monospace; letter-spacing:.06em; color:inherit; opacity:.7; margin-top:-2px; }
+.term { border-bottom:1px dotted var(--hot); cursor:help; }
+.def { display:block; margin:6px 0 2px; padding:8px 10px; border-radius:8px; background:color-mix(in srgb,var(--hot) 10%,transparent); border:1px solid color-mix(in srgb,var(--hot) 35%,transparent); font-family:'JetBrains Mono',monospace; font-size:11.5px; line-height:1.6; color:var(--paper); }
+.speed { width:100%; border-collapse:collapse; font-size:10.5px; margin:6px 0 12px; }
+.speed td { padding:4px 0; border-bottom:1px solid var(--rail); }
+.speed td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.burst { display:inline-block; margin:2px 0 8px; padding:4px 9px; border-radius:999px; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; background:color-mix(in srgb,var(--heat) 16%,transparent); color:var(--heat); }
 @media (max-width:980px){ .grid { grid-template-columns:minmax(0,1fr); } }
 
 /* verdicts and impact */
@@ -238,7 +267,8 @@ footer { border-top:1px solid var(--rail); margin-top:44px; padding:26px 0 46px;
 
 <script>
 {
-const S = { news:[], evs:[], st:{}, asset:'all', level:'all', q:'', open:null };
+let savedMode = 'simple'; try { savedMode = localStorage.getItem('fin-mode') || 'simple'; } catch (e) {}
+const S = { news:[], evs:[], st:{}, asset:'all', level:'matters', q:'', open:null, mode:savedMode };
 let shown = [];
 const $ = id => document.getElementById(id);
 const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
@@ -248,7 +278,51 @@ const day = i => new Date(i).toLocaleString([], {weekday:'short', hour:'2-digit'
 const ago = i => { if (!i) return ''; const m = Math.floor((Date.now() - new Date(i)) / 6e4); return m < 1 ? 'now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.floor(m / 60) + 'h ago' : Math.floor(m / 1440) + 'd ago'; };
 const money = v => '$' + Number(v).toLocaleString(undefined, {maximumFractionDigits: v >= 1000 ? 0 : 2});
 const CAT = {fed:'Fed & rates', inflation:'Inflation', jobs:'Jobs & growth', usd:'Dollar & yields', cb:'Central banks', flows:'Flows & ETFs', geo:'Geopolitics', crypto:'Crypto', market:'Price action'};
-const word = v => v === 'bullish' ? '↑ bullish' : v === 'bearish' ? '↓ bearish' : '↔ mixed';
+const word = v => S.mode === 'simple'
+  ? (v === 'bullish' ? '↑ may go up' : v === 'bearish' ? '↓ may go down' : '↔ unclear')
+  : (v === 'bullish' ? '↑ bullish' : v === 'bearish' ? '↓ bearish' : '↔ mixed');
+const imp = n => Math.max(1, Math.min(5, n.importance || 1));
+const dots = n => '●'.repeat(imp(n)) + '○'.repeat(5 - imp(n));
+const matters = n => isAlert(n) || (n.brain ? (n.keep && imp(n) >= 3) : imp(n) >= 3);
+const MOOD = {sunny:['☀️','Sunny','news helps the price'], cloudy:['⛅','Cloudy','mixed or quiet news'], rainy:['🌧️','Rainy','news pushes the price down']};
+
+/* tap-to-explain words, written for a 10-year-old */
+const GLOSS = [
+  [/\b(Federal Reserve|the Fed|Fed|FOMC)\b/, 'The Fed is America\'s central bank. It decides how expensive it is to borrow money, which moves gold and Bitcoin a lot.'],
+  [/\b(central bank)s?\b/i, 'A central bank runs a country\'s money. It sets interest rates and sometimes buys gold to keep in its vaults.'],
+  [/\b(CPI|inflation)\b/i, 'Inflation means prices in shops going up. CPI is the monthly number that measures it.'],
+  [/\b(interest rates?|rate hike|rate cut)\b/i, 'The interest rate is the price of borrowing money. Higher rates make savings pay more, so gold (which pays nothing) gets less popular.'],
+  [/\b(yields?|Treasur(?:y|ies))\b/i, 'Yields are the interest the US government pays when it borrows. When they rise, gold usually falls.'],
+  [/\b(US dollar|dollar|DXY)\b/, 'Gold is priced in dollars. A stronger dollar usually means a cheaper gold price, and the other way round.'],
+  [/\b(payrolls|jobs report|NFP)\b/i, 'The monthly count of new jobs in America. Strong numbers can keep interest rates high, which is often bad for gold.'],
+  [/\b(ETFs?)\b/, 'An ETF is a fund you can buy like a share. Gold ETFs buy real gold, so money flowing in helps the price.'],
+  [/\b(hawkish)\b/i, 'Hawkish means wanting higher interest rates to fight rising prices. Usually bad for gold.'],
+  [/\b(dovish)\b/i, 'Dovish means wanting lower interest rates to help the economy. Usually good for gold.'],
+  [/\b(safe haven)\b/i, 'Something people buy when they are scared, because it tends to keep its value. Gold is the classic safe haven.'],
+  [/\b(basis points?|bps)\b/i, 'A basis point is one hundredth of a percent. 25 basis points = 0.25%.'],
+];
+function glossify(text){                                 // text is already escaped; adds explain-buttons to known words
+  let out = esc(text), used = 0;
+  for (const [re, def] of GLOSS){
+    if (used >= 3) break;
+    const m = out.match(re);
+    if (m && !/<[^>]*$/.test(out.slice(0, m.index))){
+      out = out.slice(0, m.index) + `<span class="term" role="button" tabindex="0" data-def="${esc(def)}">${m[0]}</span>` + out.slice(m.index + m[0].length);
+      used++;
+    }
+  }
+  return out;
+}
+function toggleDef(e){
+  const t = e.target.closest && e.target.closest('.term'); if (!t) return;
+  if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.stopPropagation(); e.preventDefault();
+  const next = t.nextElementSibling;
+  if (next && next.classList.contains('def')) { next.remove(); return; }
+  const d = document.createElement('span'); d.className = 'def'; d.textContent = t.dataset.def; t.after(d);
+}
+document.addEventListener('click', toggleDef, true);
+document.addEventListener('keydown', toggleDef, true);
 const isAlert = n => n.alerted || n.alert_reason || n.score >= (S.st.alert_score || 75);
 const lvl = n => isAlert(n) ? 'hi' : n.score >= (S.st.watch_score || 60) ? 'md' : '';
 
@@ -262,12 +336,15 @@ function verdicts(n){
   const g = n.assets.includes('gold') || n.assets.includes('macro'), b = n.assets.includes('btc') || n.assets.includes('macro');
   return `<span class="verdicts">${g ? `<span class="vd ${esc(n.gold)}">Gold ${word(n.gold)}</span>` : ''}${b ? `<span class="vd ${esc(n.btc)}">BTC ${word(n.btc)}</span>` : ''}</span>`;
 }
-const impact = n => `<span class="imp ${lvl(n)}"><b>${n.score}</b>impact</span>`;
+const impact = n => S.mode === 'simple'
+  ? `<span class="imp ${lvl(n)}" title="How much it matters, 1 to 5"><span class="dots">${dots(n)}</span>&nbsp;matters</span>`
+  : `<span class="imp ${lvl(n)}"><b>${n.score}</b>impact · ${imp(n)}/5</span>`;
 
+function visibleCount(){ const l = S.level; S.level = 'matters'; const q = S.q; S.q = ''; const n = visible().length; S.level = l; S.q = q; return n; }
 function visible(){
   const q = S.q.toLowerCase(), watch = S.st.watch_score || 60;
   return S.news.filter(n => (S.asset === 'all' || n.assets.includes(S.asset)) &&
-    (S.level === 'all' || (S.level === 'alerts' ? isAlert(n) : (n.score >= watch || isAlert(n)))) &&
+    (S.level === 'all' || (S.level === 'alerts' ? isAlert(n) : matters(n))) &&
     (!q || (n.title + ' ' + n.source + ' ' + (n.summary || '')).toLowerCase().includes(q)));
 }
 
@@ -282,24 +359,26 @@ function render(){
   shown = visible();
   /* the lead = the most important story of the last 12 hours that passes the filters */
   const recent = shown.filter(n => Date.now() - new Date(n.published) < 12 * 36e5);
-  const lead = (recent.length ? recent : shown).slice().sort((a, b) => b.score - a.score)[0];
+  const lead = (recent.length ? recent : shown).slice().sort((a, b) => imp(b) - imp(a) || b.score - a.score)[0];
   if (lead){ shown = [lead].concat(shown.filter(n => n !== lead)); }
-  $('tally').textContent = shown.length + (shown.length === 1 ? ' story' : ' stories') + (S.q ? ` matching “${S.q}”` : '') + ' · last 72 hours';
+  $('tally').textContent = shown.length + (shown.length === 1 ? ' story' : ' stories') + (S.q ? ` matching “${S.q}”` : '') + ' · last 72 hours'
+    + (S.level === 'matters' ? ` · ${S.news.length - visibleCount()} less important ones hidden (tap “Everything”)` : '');
   const main = $('main');
-  if (!shown.length){ main.innerHTML = `<div class="state"><strong>${S.news.length ? 'Nothing here.' : 'The finance wire is warming up.'}</strong>${S.news.length ? 'Try another filter or word.' : 'First stories arrive within a few minutes of the server starting.'}</div>`; return; }
+  if (!shown.length){ main.innerHTML = `<div class="state"><strong>${S.news.length ? 'Nothing important right now.' : 'The finance wire is warming up.'}</strong>${S.news.length ? 'Quiet markets are normal. Tap “Everything” to see all stories.' : 'First stories arrive within a few minutes of the server starting.'}</div>`; return; }
   const rest = shown.slice(1);
   main.innerHTML = `
     <button class="lead rise ${isAlert(lead) ? 'al' : ''}" data-i="0">
       <div class="lead-top">${impact(lead)}${verdicts(lead)}${lead.alerted ? '<span class="flag">● alert sent</span>' : lead.alert_reason ? `<span class="flag">● ${esc(lead.alert_reason)}</span>` : ''}</div>
       <h2>${esc(lead.title)}</h2>
-      ${lead.why ? `<p>${esc(lead.why)}</p>` : ''}
+      ${S.mode === 'simple' ? (lead.simple ? `<p class="simple">${glossify(lead.simple)}</p>` : '') : (lead.why ? `<p>${esc(lead.why)}</p>` : '')}
       <div class="foot"><span>${esc(lead.source)}${lead.sources > 1 ? ' +' + (lead.sources - 1) + ' more' : ''}</span><span>${esc(CAT[lead.category] || lead.category)}</span><span>${ago(lead.published)}</span></div>
     </button>
     ${rest.length ? `<div class="rest-head">The wire</div>` + rest.map((n, k) => `
       <button class="row rise" data-i="${k + 1}">
         <span class="row-time">${hhmm(n.published)}</span>
-        <span class="score ${lvl(n)}">${n.score}</span>
+        <span class="score ${lvl(n)}">${S.mode === 'simple' ? imp(n) + '<small>of 5</small>' : n.score}</span>
         <span class="row-text"><h4>${esc(n.title)}</h4>
+          ${S.mode === 'simple' && n.simple ? `<p class="simple">${glossify(n.simple)}</p>` : ''}
           <span class="row-meta">${isAlert(n) && n.alerted ? '<span class="flag">● alert</span>' : ''}<span>${esc(n.source)}${n.sources > 1 ? ' +' + (n.sources - 1) : ''}</span><span>${esc(CAT[n.category] || n.category)}</span><span>${ago(n.published)}</span></span>
           ${verdicts(n)}</span>
       </button>`).join('') : ''}`;
@@ -309,8 +388,8 @@ function render(){
 
 function tilt(key, bar, label){
   const w = {bullish:0, mixed:0, bearish:0};
-  S.news.filter(n => Date.now() - new Date(n.published) < 864e5 && (n.assets.includes(key) || n.assets.includes('macro')) && n.score >= 40)
-        .forEach(n => { w[n[key]] = (w[n[key]] || 0) + n.score / 50; });
+  S.news.filter(n => Date.now() - new Date(n.published) < 864e5 && (n.assets.includes(key) || n.assets.includes('macro')) && matters(n))
+        .forEach(n => { w[n[key]] = (w[n[key]] || 0) + imp(n); });
   const t = w.bullish + w.mixed + w.bearish, [u, m, d] = $(bar).children;
   u.style.width = (t ? w.bullish / t * 100 : 0) + '%'; m.style.width = (t ? w.mixed / t * 100 : 0) + '%'; d.style.width = (t ? w.bearish / t * 100 : 0) + '%';
   const diff = t ? (w.bullish - w.bearish) / t : 0;
@@ -358,7 +437,13 @@ function desk(){
   $('desk').innerHTML = `<b style="color:var(--paper)">Desk status</b><ul>
     <li>Wire updated ${st.last_news ? ago(st.last_news) : '— starting up'}</li>
     <li>Discord alerts: ${st.discord ? 'on' : 'off (set DISCORD_WEBHOOK_URL)'}</li>
-    <li>Scoring: ${st.claude ? 'rules + Claude' : 'rules'} · alert at ${st.alert_score || 75}+ or tier-1 releases, shocks, big moves</li></ul>
+    <li>Editor: ${st.brain && st.brain.enabled ? `Claude (${esc(st.brain.model)}) · ${st.brain.calls_today} calls today${st.brain.fails_today ? ', ' + st.brain.fails_today + ' failed' : ''}` : 'rules only (add ANTHROPIC_API_KEY for the Claude editor)'}</li>
+    <li>Alerts: tier-1 releases always; other stories only if they matter 4/5 or more</li></ul>
+    ${st.burst ? '<span class="burst">⚡ Fast mode: checking every 20 s around a release</span>' : ''}
+    <p style="margin:10px 0 2px;color:var(--paper)">How fast the news arrives</p>
+    ${(st.speed || []).length ? `<table class="speed"><tr><td style="color:var(--paper-faint)">Source</td><td style="color:var(--paper-faint)">typical</td><td style="color:var(--paper-faint)">slow 10%</td><td style="color:var(--paper-faint)">stories</td></tr>${st.speed.map(r => `<tr><td>${esc(r.feed)}</td><td>${r.median_min} min</td><td>${r.p90_min} min</td><td>${r.n}</td></tr>`).join('')}</table>
+      <div style="font-size:10px;color:var(--paper-faint);margin-bottom:12px">Measured: time from the story being published to this server seeing it, last 24 h. Add up to 1 min for this page to refresh.</div>`
+      : '<div style="font-size:10.5px;color:var(--paper-faint);margin-bottom:12px">Measuring… numbers appear after the first new stories arrive.</div>'}
     <button class="btn" id="test">Send test alert to Discord</button>
     ${al.length ? `<p style="margin:14px 0 4px;color:var(--paper)">Recent alerts</p><ul>${al.map(a => `<li>${ago(a.t)} · ${esc(a.kind)} · ${esc(a.title).slice(0, 60)}${a.ok ? '' : ' (not sent)'}</li>`).join('')}</ul>` : ''}`;
   $('test').onclick = async () => { const b = $('test'); b.textContent = 'Sending…';
@@ -366,10 +451,20 @@ function desk(){
     b.textContent = r.ok ? 'Sent ✓ check Discord' : r.configured ? 'Discord refused: check the webhook' : 'No webhook set'; };
 }
 
+function picture(){
+  const p = S.st.big_picture;
+  if (!p){ $('pic-t').textContent = S.news.length ? 'Writing today\'s summary…' : 'Reading today\'s news…'; return; }
+  $('pic-t').innerHTML = glossify(p.text || '');
+  $('pic-w').innerHTML = p.watch ? '<b style="color:var(--paper)">Watch next:</b> ' + glossify(p.watch) : '';
+  $('pic-by').textContent = (p.by === 'claude' ? 'Written by Claude' : 'Built from today\'s scores') + (p.at ? ' · ' + ago(p.at) : '') + ' · not financial advice';
+  $('moods').innerHTML = [['Gold', p.gold_mood], ['Bitcoin', p.btc_mood]].map(([name, m]) => { const [e, w, d] = MOOD[m] || MOOD.cloudy;
+    return `<div class="mood" title="${esc(d)}"><span class="e" aria-hidden="true">${e}</span><b>${name}</b><small>${w}: ${esc(d)}</small></div>`; }).join('');
+}
+
 function tape(){
-  const feed = S.news.slice().sort((a, b) => b.score - a.score).slice(0, 16);
+  const feed = S.news.filter(matters).sort((a, b) => imp(b) - imp(a) || b.score - a.score).slice(0, 16);
   if (!feed.length) return;
-  const one = feed.map(n => `<button class="tape-item" data-id="${esc(n.id)}"><b class="${isAlert(n) ? 'al' : ''}">${isAlert(n) ? 'ALERT ' : ''}${n.score}</b>${esc(n.title)}</button>`).join('');
+  const one = feed.map(n => `<button class="tape-item" data-id="${esc(n.id)}"><b class="${isAlert(n) ? 'al' : ''}">${isAlert(n) ? 'ALERT ' : ''}${imp(n)}/5</b>${esc(n.title)}</button>`).join('');
   $('tape').innerHTML = one + one;
   $('tape').querySelectorAll('.tape-item').forEach(b => b.onclick = () => { const i = shown.findIndex(n => n.id === b.dataset.id); if (i >= 0) openReader(i); });
 }
@@ -377,11 +472,13 @@ function tape(){
 function chips(){
   const counts = k => S.news.filter(n => k === 'all' || n.assets.includes(k)).length;
   $('assets').innerHTML = [['all','All'], ['gold','Gold'], ['btc','Bitcoin'], ['macro','Macro']].map(([k, l]) => `<button class="chip" data-a="${k}" aria-pressed="${S.asset === k}">${l}<i>${counts(k)}</i></button>`).join('');
-  $('levels').innerHTML = [['alerts','Alerts'], ['watch','Watch+'], ['all','Everything']].map(([k, l]) => `<button class="chip" data-l="${k}" aria-pressed="${S.level === k}">${l}</button>`).join('');
+  $('levels').innerHTML = [['matters','What matters'], ['alerts','Alerts'], ['all','Everything']].map(([k, l]) => `<button class="chip" data-l="${k}" aria-pressed="${S.level === k}">${l}</button>`).join('');
+  $('modes').innerHTML = [['simple','Simple'], ['pro','Pro']].map(([k, l]) => `<button class="chip" data-m="${k}" aria-pressed="${S.mode === k}" title="${k === 'simple' ? 'Plain words, anyone can read' : 'Trader detail: scores and cause-and-effect'}">${l}</button>`).join('');
 }
 document.querySelector('.controls').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   if (b.dataset.a) S.asset = b.dataset.a; if (b.dataset.l) S.level = b.dataset.l;
+  if (b.dataset.m){ S.mode = b.dataset.m; try { localStorage.setItem('fin-mode', S.mode); } catch (e) {} picture(); }
   if (S.open !== null) closeReader(); chips(); render();
 });
 
@@ -397,11 +494,13 @@ function openReader(i){
     <div class="lead-top">${impact(n)}${verdicts(n)}</div>
     <h1>${esc(n.title)}</h1>
     <div class="reader-meta"><span>${esc(n.source)}</span><span>${esc(CAT[n.category] || n.category)}</span><span>${ago(n.published)}</span><span>${hhmm(n.published)}</span></div>
-    ${n.summary ? `<p class="gist">${esc(n.summary)}</p>` : ''}
-    <div class="why"><div class="why-k">Why it matters for gold and Bitcoin</div><p>${esc(n.why || 'No reason recorded.')}</p>
+    ${n.simple ? `<p class="gist">${glossify(n.simple)}</p>` : n.summary ? `<p class="gist">${esc(n.summary)}</p>` : ''}
+    ${n.simple && n.summary ? `<p class="reader-thin" style="margin-top:14px;font-size:12px;color:var(--paper-dim)">From the source: ${esc(n.summary)}</p>` : ''}
+    <div class="why"><div class="why-k">For traders</div><p>${esc(n.why || 'No reason recorded.')}</p>
+      <p>Matters: <span class="dots">${dots(n)}</span> ${imp(n)}/5 · impact score ${n.score}/100${n.brain ? (n.keep ? ' · the editor kept it' : ' · the editor marked it as noise') : ''}</p>
       ${n.alert_reason || n.alerted ? `<p><b style="color:var(--dn)">Alert:</b> ${esc(n.alert_reason || 'high impact score')}${n.alerted ? ' · sent to Discord' : ''}</p>` : ''}
       ${n.sources > 1 ? `<p>Reported by ${n.sources} outlets: more outlets, bigger story.</p>` : ''}
-      <p style="color:var(--paper-faint)">Scored by ${esc(n.by || 'rules')}. Verdicts are the usual first reaction, not a forecast.</p></div>`;
+      <p style="color:var(--paper-faint)">Judged by ${n.brain ? 'Claude (the editor)' : 'the rules'}. Verdicts are the usual first reaction, not a forecast.</p></div>`;
   $('reader-body').scrollTop = 0;
   const out = $('out'), u = safeUrl(n.url);
   out.style.display = u ? '' : 'none'; if (u){ out.href = u; out.textContent = `Read on ${(() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'the publisher'; } })()} ↗`; }
@@ -423,10 +522,13 @@ document.addEventListener('keydown', e => {
 
 async function load(){
   try {
-    const [n, ev, st] = await Promise.all(['/api/finance/news', '/api/finance/events', '/api/finance/status'].map(u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status))));
+    /* each part loads on its own: if one fails, the rest of the page still shows */
+    const get = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+    const [n, ev, st] = await Promise.all([get('/api/finance/news'), get('/api/finance/events'), get('/api/finance/status')]);
+    if (n === null && !S.news.length) throw new Error('news unavailable');
     const first = !S.news.length;
-    S.news = n; S.evs = ev; S.st = st;
-    board(); events(); desk(); chips();
+    if (n) S.news = n; if (ev) S.evs = ev; if (st) S.st = st;
+    board(); events(); desk(); chips(); picture();
     if (S.open === null) render();
     if (first) tape();
   } catch (err) {

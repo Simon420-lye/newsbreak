@@ -11,7 +11,7 @@ DATA_FILE = os.path.join(APP_DIR, "news_data.json")
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 
-REFRESH_HOURS = [7, 18]     # server local time
+REFRESH_MINUTE = 5          # tech news refreshes every hour at :05 (was only 07:00 and 18:00)
 
 def refresh():
     try:
@@ -24,7 +24,7 @@ if not os.path.exists(DATA_FILE):
     refresh()
 
 scheduler = BackgroundScheduler(daemon=True)
-scheduler.add_job(refresh, "cron", hour=",".join(map(str, REFRESH_HOURS)))
+scheduler.add_job(refresh, "cron", minute=REFRESH_MINUTE, max_instances=1, coalesce=True)
 scheduler.start()
 atexit.register(scheduler.shutdown)
 

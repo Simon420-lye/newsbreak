@@ -30,6 +30,12 @@ DB_PATH = env("FINANCE_DB_PATH", str(Path(__file__).resolve().parent.parent / "d
 TIMEZONE = env("TIMEZONE", "Europe/Oslo")                       # for the daily digest and display
 
 FETCH_EVERY_MIN = _f("FETCH_EVERY_MIN", 3)                      # news + prices
+BURST_EVERY_SEC = _f("BURST_EVERY_SEC", 20)                     # fast sources, around high-impact releases
+BURST_BEFORE_MIN = _f("BURST_BEFORE_MIN", 2)                    # burst window: from 2 min before ...
+BURST_AFTER_MIN = _f("BURST_AFTER_MIN", 10)                     # ... to 10 min after each release
+BRAIN = env("BRAIN", "1") == "1"                                # use Claude as the editor when ANTHROPIC_API_KEY is set
+BRAIN_BATCH = int(_f("BRAIN_BATCH", 20))                        # headlines per Claude call
+BIG_PICTURE_EVERY_MIN = _f("BIG_PICTURE_EVERY_MIN", 30)
 CALENDAR_EVERY_MIN = _f("CALENDAR_EVERY_MIN", 60)
 
 # Alert thresholds
@@ -46,13 +52,13 @@ DIGEST_HOUR = int(_f("DIGEST_HOUR", 7))                         # morning digest
 # News sources. weight = how much a headline from this source counts (0-1).
 # Add or remove freely; a dead feed is skipped and logged, never crashes the app.
 SOURCES = [
-    {"name": "InvestingLive", "url": "https://investinglive.com/feed/", "weight": 1.0, "kind": "macro"},
-    {"name": "Federal Reserve", "url": "https://www.federalreserve.gov/feeds/press_all.xml", "weight": 1.0, "kind": "official"},
-    {"name": "FXStreet", "url": "https://www.fxstreet.com/rss/news", "weight": 0.8, "kind": "macro"},
+    {"name": "InvestingLive", "fast": True, "url": "https://investinglive.com/feed/", "weight": 1.0, "kind": "macro"},
+    {"name": "Federal Reserve", "fast": True, "url": "https://www.federalreserve.gov/feeds/press_all.xml", "weight": 1.0, "kind": "official"},
+    {"name": "FXStreet", "fast": True, "url": "https://www.fxstreet.com/rss/news", "weight": 0.8, "kind": "macro"},
     {"name": "Cointelegraph", "url": "https://cointelegraph.com/rss", "weight": 0.7, "kind": "crypto"},
     {"name": "CoinDesk", "url": "https://www.coindesk.com/arc/outboundfeeds/rss/", "weight": 0.8, "kind": "crypto"},
     {"name": "CNBC Markets", "url": "https://www.cnbc.com/id/10000664/device/rss/rss.html", "weight": 0.8, "kind": "macro"},
-    {"name": "ECB", "url": "https://www.ecb.europa.eu/rss/press.html", "weight": 0.9, "kind": "official"},
+    {"name": "ECB", "fast": True, "url": "https://www.ecb.europa.eu/rss/press.html", "weight": 0.9, "kind": "official"},
     {"name": "Google News: gold", "url": "https://news.google.com/rss/search?q=gold+price+when:1d&hl=en-US&gl=US&ceid=US:en", "weight": 0.7, "kind": "aggregator"},
     {"name": "Google News: bitcoin", "url": "https://news.google.com/rss/search?q=bitcoin+when:1d&hl=en-US&gl=US&ceid=US:en", "weight": 0.6, "kind": "aggregator"},
     {"name": "Google News: Fed", "url": "https://news.google.com/rss/search?q=Federal+Reserve+when:1d&hl=en-US&gl=US&ceid=US:en", "weight": 0.7, "kind": "aggregator"},

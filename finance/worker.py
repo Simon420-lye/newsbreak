@@ -15,11 +15,11 @@ import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import alerts, classify, config, feeds, store
+from . import alerts, brain, classify, config, feeds, store
 
 log = logging.getLogger("desk.worker")
 STATE = {"started": None, "last_news": None, "last_calendar": None, "last_prices": None, "errors": 0, "warm": False,
-         "prices": {}}
+         "prices": {}, "burst": False, "picture_dirty": True}
 
 
 def should_alert(n: dict, reason: str | None) -> str | None:
@@ -31,6 +31,11 @@ def should_alert(n: dict, reason: str | None) -> str | None:
         return None
     if store.cluster_alerted(n["cluster"]):
         return None
+    if n.get("brain") and reason != "Tier-1 release":
+        if not n.get("keep") or (n.get("importance") or 0) < 4:
+            return None                                  # the editor says it doesn't matter enough
+        if not reason and n.get("importance") == 5:
+            reason = "Editor: top importance"
     if not reason and n["score"] >= config.ALERT_SCORE:
         reason = "High impact score"
     if not reason and n.get("sources", 1) >= 3 and n["score"] >= config.WATCH_SCORE:
@@ -43,36 +48,80 @@ def should_alert(n: dict, reason: str | None) -> str | None:
     return reason
 
 
-def news_cycle():
-    items = feeds.fetch_news()
+def news_cycle(sources: list[dict] | None = None, full: bool = True) -> int:
+    """One pass over the feeds. full=False is a fast-source burst pass around a release."""
+    items = feeds.fetch_news(sources)
     if not items:                       # every source failed: don't finish warm-up on an empty pass
-        log.warning("news cycle got nothing from any source")
+        if full:
+            log.warning("news cycle got nothing from any source")
         return 0
     items.sort(key=lambda x: x["published"])
-    new = 0
+    warming = not STATE["warm"]
+    new_rows = []
     for it in items:
         c = classify.classify(it["title"], it["summary"], it["weight"], it["kind"])
         if not c.get("relevant"):
             continue
-        is_new, head = store.add_news(it, c)
+        c.update(brain.fallback({**it, **c}))            # importance, keep, plain sentence from rules
+        is_new, head = store.add_news(it, c, warmup=warming)
         if not is_new:
             continue
-        new += 1
-        row = {**it, **c, "cluster": head["cluster"] if head else it["id"], "sources": head["sources"] if head else 1}
-        if STATE["warm"] and (c["score"] >= config.WATCH_SCORE or c.get("alert")):
-            better = classify.refine_with_claude(it)
-            if better:
-                row.update(score=max(better["score"], c["score"] if c.get("tier1") else 0) or better["score"],
-                           gold=better["gold"], btc=better["btc"], why=better["why"], by="claude")
-                store.update_news(it["id"], score=row["score"], gold=row["gold"], btc=row["btc"], why=row["why"], by="claude")
-        reason = should_alert(row, c.get("alert"))
-        if reason and alerts.news_alert(row, reason):
-            store.update_news(it["id"], alerted=1)
-    STATE["last_news"] = datetime.now(timezone.utc).isoformat()
-    if not STATE["warm"]:
+        new_rows.append({**it, **c, "cluster": head["cluster"] if head else it["id"],
+                         "sources": head["sources"] if head else 1})
+
+    # the editor reads what's new (on warm-up: only the 40 strongest of the last day, to keep it cheap)
+    to_read = new_rows
+    if warming:
+        day = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        to_read = sorted([r for r in new_rows if r["published"] >= day], key=lambda r: -r["score"])[:40]
+    verdicts = brain.triage(to_read)
+    for r in new_rows:
+        v = verdicts.get(r["id"])
+        if v:
+            r.update(v)
+            store.update_news(r["id"], keep=v["keep"], importance=v["importance"], gold=v["gold"], btc=v["btc"],
+                              simple=v["simple"], why=v["why"], brain=1, by="claude")
+        if (r.get("importance") or 0) >= 4:
+            STATE["picture_dirty"] = True
+
+    for r in new_rows:
+        reason = should_alert(r, r.get("alert"))
+        if reason and alerts.news_alert(r, reason):
+            store.update_news(r["id"], alerted=1)
+    if full or new_rows:
+        STATE["last_news"] = datetime.now(timezone.utc).isoformat()
+    if warming and full:
         STATE["warm"] = True
-        log.info("warm-up done: %d stories stored, alerts are live from now", new)
-    return new
+        log.info("warm-up done: %d stories stored, alerts are live from now", len(new_rows))
+    return len(new_rows)
+
+
+def burst_active(now: datetime | None = None) -> bool:
+    """True from BURST_BEFORE_MIN before to BURST_AFTER_MIN after a high-impact release we watch."""
+    now = now or datetime.now(timezone.utc)
+    for e in store.events(days_back=0.05, days_ahead=0.05):
+        if e["impact"] != "High" or e["country"] not in config.EVENT_COUNTRIES:
+            continue
+        mins = (now - datetime.fromisoformat(e["time"])).total_seconds() / 60
+        if -config.BURST_BEFORE_MIN <= mins <= config.BURST_AFTER_MIN:
+            return True
+    return False
+
+
+def fast_sources() -> list[dict]:
+    return [s for s in config.SOURCES if s.get("fast")]
+
+
+def maybe_picture(force: bool = False):
+    last = store.kv_get("big_picture") or {}
+    age = (datetime.now(timezone.utc) - datetime.fromisoformat(last["at"])).total_seconds() / 60 if last.get("at") else 1e9
+    if not STATE["warm"] or not (force or STATE["picture_dirty"] or age >= config.BIG_PICTURE_EVERY_MIN):
+        return
+    if STATE["picture_dirty"] and age < 5 and not force:
+        return                                           # at most one rewrite every 5 minutes
+    pic = brain.big_picture(store.recent_news(hours=24), store.events(days_back=0, days_ahead=2), STATE["prices"])
+    store.kv_set("big_picture", pic)
+    STATE["picture_dirty"] = False
 
 
 def calendar_cycle():
@@ -130,21 +179,36 @@ def maybe_digest():
 
 def loop():
     STATE["started"] = datetime.now(timezone.utc).isoformat()
-    next_cal = 0.0
+    next_cal = last_full = 0.0
     while True:
         t0 = time.time()
-        for name, fn in (("calendar", calendar_cycle) if t0 >= next_cal else (None, None),
-                         ("prices", price_cycle), ("news", news_cycle), ("events", event_warnings), ("digest", maybe_digest)):
-            if fn is None:
-                continue
+        steps = []
+        if t0 >= next_cal:
+            steps.append(("calendar", calendar_cycle))
+            next_cal = t0 + config.CALENDAR_EVERY_MIN * 60
+        if t0 - last_full >= config.FETCH_EVERY_MIN * 60:
+            steps += [("prices", price_cycle), ("news", news_cycle)]
+            last_full = t0
+            STATE["burst"] = False
+        elif STATE["warm"] and burst_active():
+            STATE["burst"] = True
+            steps.append(("burst", lambda: news_cycle(fast_sources(), full=False)))
+        else:
+            STATE["burst"] = False
+        steps += [("events", event_warnings), ("digest", maybe_digest), ("picture", maybe_picture)]
+        for name, fn in steps:
             try:
                 fn()
             except Exception:
                 STATE["errors"] += 1
-                log.exception("%s cycle failed", name)
-        if t0 >= next_cal:
-            next_cal = t0 + config.CALENDAR_EVERY_MIN * 60
-        time.sleep(max(10.0, config.FETCH_EVERY_MIN * 60 - (time.time() - t0)))
+                log.exception("%s step failed", name)
+        # in a burst window wake every BURST_EVERY_SEC; otherwise check at least every 30 s
+        # (so a burst window that opens is noticed quickly) until the next full pass is due
+        if STATE["warm"] and burst_active():
+            wait = config.BURST_EVERY_SEC
+        else:
+            wait = min(30.0, config.FETCH_EVERY_MIN * 60 - (time.time() - last_full))
+        time.sleep(max(5.0, wait - (time.time() - t0) if STATE["burst"] else wait))
 
 
 _started = False

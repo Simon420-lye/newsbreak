@@ -17,7 +17,7 @@ from functools import wraps
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
-from . import alerts, config, store, worker
+from . import alerts, brain, config, store, worker
 
 bp = Blueprint("finance", __name__)
 
@@ -71,7 +71,9 @@ def status():
                     "started": s["started"], "warm": s["warm"], "errors": s["errors"],
                     "discord": bool(config.DISCORD_WEBHOOK_URL), "claude": bool(config.ANTHROPIC_API_KEY),
                     "alert_score": config.ALERT_SCORE, "watch_score": config.WATCH_SCORE,
-                    "alerts": store.recent_alerts(15), "now": datetime.now(timezone.utc).isoformat()})
+                    "alerts": store.recent_alerts(15), "now": datetime.now(timezone.utc).isoformat(),
+                    "burst": s["burst"], "speed": store.latency(24), "brain": brain.usage(),
+                    "big_picture": store.kv_get("big_picture")})
 
 
 @bp.post("/api/finance/test-discord")

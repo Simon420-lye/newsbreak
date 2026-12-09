@@ -1,8 +1,8 @@
 """Impact scoring: which asset a headline concerns, how important it is (0-100), and
 which way it usually pushes gold and Bitcoin.
 
-Rule-based first, so it works for free and every score can be explained. If ANTHROPIC_API_KEY
-is set, Claude re-checks the important headlines (score >= WATCH_SCORE) and writes the reason.
+Rule-based, so it works for free and every score can be explained. brain.py (Claude) then acts as
+the editor on top of these scores when ANTHROPIC_API_KEY is set.
 
 Direction logic (the usual first reaction, not a forecast):
   hawkish surprise (rate hike, hot inflation, strong jobs, yields/dollar up) -> gold down, BTC down
@@ -14,12 +14,7 @@ Direction logic (the usual first reaction, not a forecast):
 """
 from __future__ import annotations
 
-import json
 import re
-
-import requests
-
-from . import config
 
 ASSETS = {
     "gold": r"\bgold\b|\bbullion\b|\bxau\b|precious metal|\bsilver\b|\bgld\b",
@@ -184,30 +179,3 @@ RULE_WHY = {
     "crypto": "Crypto-specific risk: hacks, regulation and exchange problems hit Bitcoin first.",
     "market": "Price action headline: confirms what the market is already doing.",
 }
-
-
-def refine_with_claude(item: dict) -> dict | None:
-    """Ask Claude for a better verdict on an important headline. Returns None on any failure."""
-    if not config.ANTHROPIC_API_KEY:
-        return None
-    prompt = (
-        "You rate financial news for a gold and Bitcoin trader. Headline: " + json.dumps(item["title"]) +
-        "\nSource: " + item.get("source", "") + "\nSummary: " + json.dumps(item.get("summary", "")[:500]) +
-        "\nReturn ONLY JSON: {\"score\": 0-100 market impact in the next 24h (90+ = Fed decision/CPI/NFP surprise or war),"
-        " \"gold\": \"bullish|bearish|mixed\", \"btc\": \"bullish|bearish|mixed\","
-        " \"why\": \"one sentence, under 30 words, the cause-and-effect chain to gold/BTC\"}"
-    )
-    try:
-        r = requests.post("https://api.anthropic.com/v1/messages", timeout=30, headers={
-            "x-api-key": config.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": config.CLAUDE_MODEL, "max_tokens": 200, "messages": [{"role": "user", "content": prompt}]})
-        r.raise_for_status()
-        text = "".join(b.get("text", "") for b in r.json().get("content", []))
-        d = json.loads(text[text.index("{"): text.rindex("}") + 1])
-        ok = {"bullish", "bearish", "mixed"}
-        return {"score": max(0, min(100, int(d["score"]))),
-                "gold": d["gold"] if d.get("gold") in ok else "mixed",
-                "btc": d["btc"] if d.get("btc") in ok else "mixed",
-                "why": str(d.get("why", ""))[:300], "by": "claude"}
-    except Exception:
-        return None

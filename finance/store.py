@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS news (
   id TEXT PRIMARY KEY, title TEXT, url TEXT, source TEXT, feed TEXT, summary TEXT,
   published TEXT, first_seen TEXT, assets TEXT, category TEXT, score INTEGER,
   gold TEXT, btc TEXT, why TEXT, by TEXT, alert_reason TEXT, cluster TEXT, sources INTEGER DEFAULT 1,
-  alerted INTEGER DEFAULT 0
+  alerted INTEGER DEFAULT 0, warmup INTEGER DEFAULT 0,
+  importance INTEGER, keep INTEGER, simple TEXT, brain INTEGER DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS news_pub ON news(published);
 CREATE TABLE IF NOT EXISTS events (
@@ -48,9 +49,17 @@ def db():
         con.close()
 
 
+NEW_COLUMNS = {"warmup": "INTEGER DEFAULT 0", "importance": "INTEGER", "keep": "INTEGER",
+               "simple": "TEXT", "brain": "INTEGER DEFAULT 0"}
+
+
 def init():
     with db() as c:
         c.executescript(SCHEMA)
+        have = {r[1] for r in c.execute("PRAGMA table_info(news)")}
+        for col, typ in NEW_COLUMNS.items():          # upgrade a database made by an older version
+            if col not in have:
+                c.execute(f"ALTER TABLE news ADD COLUMN {col} {typ}")
 
 
 def words(title: str) -> set[str]:
@@ -71,18 +80,18 @@ def find_cluster(con, title: str, published: str, hours: int = 8) -> sqlite3.Row
     return None
 
 
-def add_news(item: dict, c: dict) -> tuple[bool, sqlite3.Row | None]:
+def add_news(item: dict, c: dict, warmup: bool = False) -> tuple[bool, sqlite3.Row | None]:
     """Insert a classified story. Returns (is_new, cluster_head). Duplicates and re-posts are merged."""
     with db() as con:
         if con.execute("SELECT 1 FROM news WHERE id=?", (item["id"],)).fetchone():
             return False, None
         head = find_cluster(con, item["title"], item["published"])
         cluster = head["cluster"] if head else item["id"]
-        con.execute("INSERT INTO news (id,title,url,source,feed,summary,published,first_seen,assets,category,score,gold,btc,why,by,alert_reason,cluster) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        con.execute("INSERT INTO news (id,title,url,source,feed,summary,published,first_seen,assets,category,score,gold,btc,why,by,"
+                    "alert_reason,cluster,warmup,importance,keep,simple) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (item["id"], item["title"], item["url"], item["source"], item["feed"], item["summary"], item["published"],
                      now().isoformat(), json.dumps(c["assets"]), c["category"], c["score"], c["gold"], c["btc"], c["why"],
-                     c["by"], c.get("alert"), cluster))
+                     c["by"], c.get("alert"), cluster, int(warmup), c.get("importance"), c.get("keep"), c.get("simple")))
         if head:
             n = con.execute("SELECT COUNT(DISTINCT source) FROM news WHERE cluster=?", (cluster,)).fetchone()[0]
             con.execute("UPDATE news SET sources=? WHERE cluster=?", (n, cluster))
@@ -112,6 +121,31 @@ def recent_news(hours: int = 72, limit: int = 300) -> list[dict]:
         d["assets"] = json.loads(d["assets"] or "[]")
         out.append(d)
     return out
+
+
+def latency(hours: int = 24) -> list[dict]:
+    """Measured delay per feed: how long after a story's publish time this server first saw it.
+    Stories stored during warm-up (right after a restart) are left out: their delay says nothing about the feed."""
+    since = (now() - timedelta(hours=hours)).isoformat()
+    with db() as con:
+        rows = con.execute("SELECT feed, published, first_seen FROM news WHERE warmup=0 AND first_seen >= ?", (since,)).fetchall()
+    def ts(v):
+        t = datetime.fromisoformat(str(v).replace(" ", "T"))
+        return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    per = {}
+    for r in rows:
+        try:
+            d = (ts(r["first_seen"]) - ts(r["published"])).total_seconds() / 60
+        except (ValueError, TypeError):
+            continue
+        if -5 <= d <= 24 * 60:                          # skip broken timestamps
+            per.setdefault(r["feed"], []).append(max(0.0, d))
+    out = []
+    for feed, ds in per.items():
+        ds.sort()
+        out.append({"feed": feed, "n": len(ds), "median_min": round(ds[len(ds) // 2], 1),
+                    "p90_min": round(ds[min(len(ds) - 1, int(len(ds) * 0.9))], 1)})
+    return sorted(out, key=lambda x: x["median_min"])
 
 
 def upsert_events(evs: list[dict]):

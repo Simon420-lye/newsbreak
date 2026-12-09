@@ -105,15 +105,23 @@ def story_id(title: str) -> str:
     return hashlib.sha1(norm.encode()).hexdigest()[:16]
 
 
-def fetch_news() -> list[dict]:
-    items = []
-    for src in config.SOURCES:
-        r = _get(src["url"])
-        if r is not None:
-            got = parse_feed(r.content, src)
-            log.info("%s: %d items", src["name"], len(got))
-            items += got
-    return items
+def _one(src: dict) -> list[dict]:
+    r = _get(src["url"])
+    if r is None:
+        return []
+    got = parse_feed(r.content, src)
+    log.info("%s: %d items", src["name"], len(got))
+    return got
+
+
+def fetch_news(sources: list[dict] | None = None) -> list[dict]:
+    """All feeds at once, so one slow or dead feed can't hold up the others."""
+    from concurrent.futures import ThreadPoolExecutor
+    sources = sources if sources is not None else config.SOURCES
+    if not sources:
+        return []
+    with ThreadPoolExecutor(max_workers=min(8, len(sources))) as pool:
+        return [it for batch in pool.map(_one, sources) for it in batch]
 
 
 def fetch_calendar() -> list[dict]:
